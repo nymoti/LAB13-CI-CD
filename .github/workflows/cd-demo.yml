@@ -35,7 +35,8 @@ jobs:
           API_KEY: ${{ secrets.API_KEY }}
           SOURCE_SHA: ${{ steps.source.outputs.revision }}
         run: |
-          export APP_KEY="base64:$(openssl rand -base64 32)"
+          APP_KEY="base64:$(openssl rand -base64 32)"
+          export APP_KEY
           export IMAGE_PREFIX="ghcr.io/${GITHUB_REPOSITORY,,}"
           trap 'docker compose logs' ERR
           docker compose pull
