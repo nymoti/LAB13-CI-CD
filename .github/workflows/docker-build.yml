@@ -1,0 +1,72 @@
+name: Docker Build
+on:
+  workflow_run:
+    workflows: [Spring CI, Express CI, Laravel CI]
+    branches: [main]
+    types: [completed]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    # Only builds from successful pushes to this repository.
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [spring-api, express-api, laravel-api]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - id: image
+        env:
+          REPOSITORY: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+          APP: ${{ matrix.app }}
+        run: echo "tag=ghcr.io/${REPOSITORY,,}/$APP:$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - env:
+          IMAGE: ${{ steps.image.outputs.tag }}
+          APP: ${{ matrix.app }}
+        run: docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$IMAGE" "$APP"
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.image.outputs.tag }}
+          format: table
+          severity: HIGH,CRITICAL
+          output: trivy.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trivy-${{ matrix.app }}
+          path: trivy.txt
+      - env:
+          IMAGE: ${{ steps.image.outputs.tag }}
+        run: docker push "$IMAGE"
+  manifest:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: printf '%s\n' "$SOURCE_SHA" > revision.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-revision
+          path: revision.txt
+  notify:
+    if: failure()
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          if [ -n "$SLACK_WEBHOOK_URL" ]; then
+            curl --fail --silent --show-error -H 'Content-Type: application/json' \
+              --data '{"text":"Backend CI/CD image build failed."}' "$SLACK_WEBHOOK_URL"
+          fi

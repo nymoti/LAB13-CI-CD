@@ -1,0 +1,63 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: laravel_products
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: [CMD, mysql, -h, "127.0.0.1", -uroot, -proot, -e, "SELECT 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  spring:
+    image: ${IMAGE_PREFIX:?Set IMAGE_PREFIX}/spring-api:${SOURCE_SHA:?Set SOURCE_SHA}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports: ["8081:8080"]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/spring_products?allowPublicKeyRetrieval=true&useSSL=false
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      API_KEY: ${API_KEY:-}
+  express:
+    image: ${IMAGE_PREFIX:?Set IMAGE_PREFIX}/express-api:${SOURCE_SHA:?Set SOURCE_SHA}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports: ["8082:3000"]
+    environment: &express-env
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_NAME: express_products
+      API_KEY: ${API_KEY:-}
+  express-canary:
+    image: ${EXPRESS_CANARY_IMAGE:-${IMAGE_PREFIX}/express-api:${SOURCE_SHA}}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment: *express-env
+  canary-proxy:
+    image: nginx:alpine
+    depends_on: [express, express-canary]
+    ports: ["8084:80"]
+    volumes:
+      - ./nginx-canary.conf:/etc/nginx/conf.d/default.conf:ro
+  laravel:
+    image: ${IMAGE_PREFIX:?Set IMAGE_PREFIX}/laravel-api:${SOURCE_SHA:?Set SOURCE_SHA}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports: ["8083:80"]
+    environment:
+      APP_KEY: ${APP_KEY:?Set APP_KEY}
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_DATABASE: laravel_products
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      API_KEY: ${API_KEY:-}
