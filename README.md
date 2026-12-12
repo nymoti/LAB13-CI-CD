@@ -1,16 +1,22 @@
-# LAB 13 - Backend CI/CD
+# LAB 13 — Intégration et déploiement continus
 
-Repository name: backend-cicd-lab. Push this directory as its own repository on the main branch so GitHub discovers .github/workflows.
+Le dépôt contient les API Spring Boot, Express et Laravel, ainsi que les workflows GitHub Actions. Le code de ce dossier doit se trouver à la racine du dépôt sur la branche `main`.
 
-Add a repository Actions secret called API_KEY for the protected endpoint smoke test. Add SLACK_WEBHOOK_URL to enable failure notifications. Each CI workflow produces a JUnit XML artifact. The Docker workflow builds SHA-tagged images from successful main pushes, scans them with Trivy, and publishes to GHCR. CD downloads the source revision from the completed build and checks all three API health endpoints. The Express proxy splits requests 90/10 between two instances. The same SHA is used in the demonstration unless a separate canary image is passed via EXPRESS_CANARY_IMAGE.
+## Pipeline
 
-The local Docker smoke run passed for Spring, Express, Laravel and the canary proxy. The workflow files passed actionlint. Local JUnit, Jest and PHPUnit reports are available in reports/. The PHPUnit report used SQLite. The GitHub workflow supplies MySQL 8.
+Chaque workflow CI exécute les tests de son API et publie un rapport XML. Après une CI réussie sur un push vers `main`, le workflow Docker construit les images, les analyse avec Trivy et les publie dans GHCR avec le SHA du commit. Le workflow CD récupère ce SHA et vérifie les routes `/api/health`.
 
 ```mermaid
 flowchart LR
-  CI["Spring / Express / Laravel CI"] --> Docker["Docker Build and Trivy"]
+  CI["CI Spring, Express et Laravel"] --> Docker["Construction et analyse Trivy"]
   Docker --> GHCR
-  Docker --> CD["CD Demo"]
+  Docker --> CD["Déploiement de démonstration"]
   GHCR --> CD
-  CD --> Smoke["Health checks and Express canary"]
+  CD --> Smoke["Vérification HTTP et canari Express"]
 ```
+
+## Configuration et validation
+
+Configurer le secret Actions `API_KEY` pour le test d’une route protégée. Le secret `SLACK_WEBHOOK_URL` active les notifications d’échec. Le proxy Express distribue les requêtes selon un ratio 90/10. La démonstration utilise le même SHA pour les deux instances. Une image différente peut être fournie via `EXPRESS_CANARY_IMAGE`.
+
+La démonstration Docker locale a validé les trois API et le proxy canari. Les fichiers GitHub Actions passent actionlint. Les rapports locaux JUnit, Jest et PHPUnit se trouvent dans `reports/`. Le rapport PHPUnit local utilise SQLite. Le workflow GitHub utilise MySQL 8.
