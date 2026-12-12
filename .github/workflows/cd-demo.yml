@@ -23,7 +23,7 @@ jobs:
           read -r revision < "$RUNNER_TEMP/source/revision.txt"
           [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ steps.source.outputs.revision }}
       - uses: docker/login-action@v3
