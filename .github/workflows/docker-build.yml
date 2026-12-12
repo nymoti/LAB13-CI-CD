@@ -16,7 +16,7 @@ jobs:
       matrix:
         app: [spring-api, express-api, laravel-api]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
       - id: image
